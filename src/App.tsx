@@ -1,29 +1,14 @@
 import { useState, useEffect } from "react";
 import { listen, emit } from "@tauri-apps/api/event";
-import { marked } from "marked";
-import { markedHighlight } from "marked-highlight";
-import hljs from "highlight.js";
-import "highlight.js/styles/github-dark.css";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import remarkHighlight from "remark-highlight";
 import "./App.css";
-
-marked.use(
-  {
-    gfm: true,
-    breaks: true,
-    pedantic: false,
-  },
-  markedHighlight({
-    highlight(code: string) {
-      return hljs.highlightAuto(code).value;
-    }
-  })
-);
 
 function App() {
   const [output, setOutput] = useState("");
   const [status, setStatus] = useState<"idle" | "running" | "success" | "failed">("idle");
   const [blink, setBlink] = useState(false);
-  const [renderedHtml, setRenderedHtml] = useState("");
 
   useEffect(() => {
     const unlistenPromise = listen<string>("command-output", (event) => {
@@ -58,22 +43,6 @@ function App() {
       document.removeEventListener("contextmenu", handleContextMenu);
     };
   }, []);
-
-  useEffect(() => {
-    if (output) {
-      const result = marked.parse(output);
-      if (typeof result === 'string') {
-        setRenderedHtml(result);
-      } else {
-        result.then(html => {
-          setRenderedHtml(html);
-        }).catch((err: Error) => {
-          console.error("Failed to parse markdown:", err);
-          setRenderedHtml("");
-        });
-      }
-    }
-  }, [output]);
 
   return (
     <div style={{ padding: "20px", minHeight: "100vh", backgroundColor: "#1e1e1e", color: "#d4d4d4", overflow: "hidden" }}>
@@ -128,11 +97,38 @@ function App() {
       </style>
       
       <div style={{ margin: 0, paddingTop: "30px", fontFamily: "monospace", fontSize: "14px" }}>
-        {renderedHtml ? (
-          <div dangerouslySetInnerHTML={{ __html: renderedHtml }} />
+        {output ? (
+          <ReactMarkdown 
+            remarkPlugins={[remarkGfm, remarkHighlight]}
+            components={{
+              code(props) {
+                const { children, className, ...rest } = props;
+                const isInline = !className;
+                return (
+                  <code {...rest} className={className} style={{
+                    backgroundColor: "#2d2d2d",
+                    padding: isInline ? "2px 4px" : "16px",
+                    borderRadius: "4px",
+                    display: isInline ? "inline" : "block",
+                    overflowX: "auto",
+                    fontFamily: "'Courier New', monospace",
+                    fontSize: "13px",
+                    lineHeight: "1.5"
+                  }}>
+                    {children}
+                  </code>
+                );
+              },
+              pre(props) {
+                return <pre style={{ margin: "8px 0", padding: 0, backgroundColor: "transparent" }} {...props} />;
+              }
+            }}
+          >
+            {output}
+          </ReactMarkdown>
         ) : (
           <pre style={{ margin: 0, whiteSpace: "pre-wrap" }}>
-            {output || "Waiting for command output..."}
+            Waiting for command output...
           </pre>
         )}
       </div>
