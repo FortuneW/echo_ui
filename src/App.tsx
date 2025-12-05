@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react";
 import { listen, emit } from "@tauri-apps/api/event";
+import { marked } from "marked";
 import "./App.css";
 
 function App() {
   const [output, setOutput] = useState("");
   const [status, setStatus] = useState<"idle" | "running" | "success" | "failed">("idle");
   const [blink, setBlink] = useState(false);
+  const [renderedHtml, setRenderedHtml] = useState("");
 
   useEffect(() => {
     const unlistenPromise = listen<string>("command-output", (event) => {
@@ -40,6 +42,22 @@ function App() {
       document.removeEventListener("contextmenu", handleContextMenu);
     };
   }, []);
+
+  useEffect(() => {
+    if (output) {
+      const result = marked.parse(output);
+      if (typeof result === 'string') {
+        setRenderedHtml(result);
+      } else {
+        result.then(html => {
+          setRenderedHtml(html);
+        }).catch((err: Error) => {
+          console.error("Failed to parse markdown:", err);
+          setRenderedHtml("");
+        });
+      }
+    }
+  }, [output]);
 
   return (
     <div style={{ padding: "20px", minHeight: "100vh", backgroundColor: "#1e1e1e", color: "#d4d4d4", overflow: "hidden" }}>
@@ -93,9 +111,15 @@ function App() {
         `}
       </style>
       
-      <pre style={{ margin: 0, whiteSpace: "pre-wrap", fontFamily: "monospace", fontSize: "14px", overflow: "visible", paddingTop: "30px" }}>
-        {output || "Waiting for command output..."}
-      </pre>
+      <div style={{ margin: 0, paddingTop: "30px", fontFamily: "monospace", fontSize: "14px" }}>
+        {renderedHtml ? (
+          <div dangerouslySetInnerHTML={{ __html: renderedHtml }} />
+        ) : (
+          <pre style={{ margin: 0, whiteSpace: "pre-wrap" }}>
+            {output || "Waiting for command output..."}
+          </pre>
+        )}
+      </div>
     </div>
   );
 }
