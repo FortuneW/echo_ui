@@ -1,5 +1,6 @@
 use std::process::Stdio;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::Emitter;
 use tokio::io::AsyncReadExt;
 use tokio::process::Command;
@@ -25,30 +26,29 @@ async fn execute_command(app_handle: tauri::AppHandle, command: String) -> Resul
     let stdout_handle = tauri::async_runtime::spawn(async move {
         let mut stdout = stdout;
         let mut buffer = Vec::new();
-        let mut temp = [0u8; 1];
+        let mut temp = [0u8; 1024];
+        let mut last_send = Instant::now();
         
         loop {
             match stdout.read(&mut temp).await {
                 Ok(0) => break,
-                Ok(_) => {
-                    buffer.push(temp[0]);
+                Ok(n) => {
+                    buffer.extend_from_slice(&temp[..n]);
                     
-                    // 当我们有有效的 UTF-8 序列时，或者缓冲区达到一定大小时发送
-                    if let Ok(text) = std::str::from_utf8(&buffer) {
-                        app_handle.emit("command-output", text.to_string()).ok();
-                        buffer.clear();
-                    } else if buffer.len() >= 4 {
-                        // 如果缓冲区太大且不是有效的 UTF-8，使用 lossy 转换
+                    let elapsed = last_send.elapsed();
+                    let should_send = buffer.len() >= 100 || elapsed >= Duration::from_millis(50);
+                    
+                    if should_send && !buffer.is_empty() {
                         let text = String::from_utf8_lossy(&buffer);
                         app_handle.emit("command-output", text.to_string()).ok();
                         buffer.clear();
+                        last_send = Instant::now();
                     }
                 }
                 Err(_) => break,
             }
         }
         
-        // 发送剩余的数据
         if !buffer.is_empty() {
             let text = String::from_utf8_lossy(&buffer);
             app_handle.emit("command-output", text.to_string()).ok();
@@ -58,21 +58,23 @@ async fn execute_command(app_handle: tauri::AppHandle, command: String) -> Resul
     let stderr_handle = tauri::async_runtime::spawn(async move {
         let mut stderr = stderr;
         let mut buffer = Vec::new();
-        let mut temp = [0u8; 1];
+        let mut temp = [0u8; 1024];
+        let mut last_send = Instant::now();
         
         loop {
             match stderr.read(&mut temp).await {
                 Ok(0) => break,
-                Ok(_) => {
-                    buffer.push(temp[0]);
+                Ok(n) => {
+                    buffer.extend_from_slice(&temp[..n]);
                     
-                    if let Ok(text) = std::str::from_utf8(&buffer) {
-                        app_handle_clone.emit("command-output", text.to_string()).ok();
-                        buffer.clear();
-                    } else if buffer.len() >= 4 {
+                    let elapsed = last_send.elapsed();
+                    let should_send = buffer.len() >= 100 || elapsed >= Duration::from_millis(50);
+                    
+                    if should_send && !buffer.is_empty() {
                         let text = String::from_utf8_lossy(&buffer);
                         app_handle_clone.emit("command-output", text.to_string()).ok();
                         buffer.clear();
+                        last_send = Instant::now();
                     }
                 }
                 Err(_) => break,
