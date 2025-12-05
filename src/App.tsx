@@ -45,7 +45,7 @@ function App() {
   }, []);
 
   return (
-    <div style={{ padding: "20px", minHeight: "100vh", backgroundColor: "#1e1e1e", color: "#d4d4d4", overflow: "hidden" }}>
+    <div style={{ padding: "20px", minHeight: "100vh", backgroundColor: "#d4edda", color: "#2d3748", overflow: "hidden" }}>
       <div style={{ 
         position: "absolute", 
         top: "10px", 
