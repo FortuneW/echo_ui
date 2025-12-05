@@ -1,7 +1,7 @@
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{Emitter, Manager};
+use tauri::{Emitter, Listener, Manager};
 use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 
@@ -157,15 +157,19 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![execute_command, get_command_output, get_command_status])
         .setup(|app| {
             let app_handle = app.handle().clone();
+            let app_handle_clone = app_handle.clone();
             
-            tauri::async_runtime::spawn(async move {
-                let args: Vec<String> = std::env::args().collect();
-                if args.len() > 1 {
-                    let command = args[1..].join(" ");
-                    let _ = execute_command(app_handle.clone(), command).await;
-                } else {
-                    app_handle.emit("command-output", "No command provided. Usage: ./echo_ui 'command'\n").ok();
-                }
+            app_handle.listen("frontend-ready", move |_event| {
+                let app_handle = app_handle_clone.clone();
+                tauri::async_runtime::spawn(async move {
+                    let args: Vec<String> = std::env::args().collect();
+                    if args.len() > 1 {
+                        let command = args[1..].join(" ");
+                        let _ = execute_command(app_handle.clone(), command).await;
+                    } else {
+                        app_handle.emit("command-output", "No command provided. Usage: ./echo_ui 'command'\n").ok();
+                    }
+                });
             });
             
             Ok(())

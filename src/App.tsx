@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { listen } from "@tauri-apps/api/event";
+import { listen, emit } from "@tauri-apps/api/event";
 import "./App.css";
 
 function App() {
@@ -28,6 +28,11 @@ function App() {
     };
 
     document.addEventListener("contextmenu", handleContextMenu);
+
+    // Notify backend that frontend is ready
+    Promise.all([unlistenPromise, statusPromise]).then(() => {
+      emit("frontend-ready").catch(err => console.error("Failed to emit frontend-ready:", err));
+    });
 
     return () => {
       unlistenPromise.then(unlisten => unlisten());
