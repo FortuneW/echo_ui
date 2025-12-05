@@ -1,16 +1,31 @@
 use std::process::Stdio;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 
+#[derive(Clone, Debug)]
+enum CommandStatus {
+    Idle,
+    Running,
+    Success,
+    Failed,
+}
+
 struct AppState {
-    command_output: Mutex<String>,
+    command_output: Arc<Mutex<String>>,
+    status: Arc<Mutex<CommandStatus>>,
 }
 
 #[tauri::command]
 async fn execute_command(app_handle: tauri::AppHandle, command: String) -> Result<(), String> {
+    {
+        let state = app_handle.state::<AppState>();
+        *state.status.lock().unwrap() = CommandStatus::Running;
+        app_handle.emit("command-status", "running").ok();
+    }
+    
     let mut child = Command::new("sh")
         .arg("-c")
         .arg(&command)
@@ -22,73 +37,95 @@ async fn execute_command(app_handle: tauri::AppHandle, command: String) -> Resul
     let stdout = child.stdout.take().ok_or("Failed to capture stdout")?;
     let stderr = child.stderr.take().ok_or("Failed to capture stderr")?;
     
-    let app_handle_clone = app_handle.clone();
-    let stdout_handle = tauri::async_runtime::spawn(async move {
-        let mut stdout = stdout;
-        let mut buffer = Vec::new();
-        let mut temp = [0u8; 1024];
-        let mut last_send = Instant::now();
-        
-        loop {
-            match stdout.read(&mut temp).await {
-                Ok(0) => break,
-                Ok(n) => {
-                    buffer.extend_from_slice(&temp[..n]);
-                    
-                    let elapsed = last_send.elapsed();
-                    let should_send = buffer.len() >= 100 || elapsed >= Duration::from_millis(50);
-                    
-                    if should_send && !buffer.is_empty() {
-                        let text = String::from_utf8_lossy(&buffer);
-                        app_handle.emit("command-output", text.to_string()).ok();
-                        buffer.clear();
-                        last_send = Instant::now();
+    let stdout_handle = {
+        let app_handle = app_handle.clone();
+        tauri::async_runtime::spawn(async move {
+            let mut stdout = stdout;
+            let mut buffer = Vec::new();
+            let mut temp = [0u8; 1024];
+            let mut last_send = Instant::now();
+            
+            loop {
+                match stdout.read(&mut temp).await {
+                    Ok(0) => break,
+                    Ok(n) => {
+                        buffer.extend_from_slice(&temp[..n]);
+                        
+                        let elapsed = last_send.elapsed();
+                        let should_send = buffer.len() >= 100 || elapsed >= Duration::from_millis(50);
+                        
+                        if should_send && !buffer.is_empty() {
+                            let text = String::from_utf8_lossy(&buffer);
+                            app_handle.emit("command-output", text.to_string()).ok();
+                            buffer.clear();
+                            last_send = Instant::now();
+                        }
                     }
+                    Err(_) => break,
                 }
-                Err(_) => break,
             }
-        }
-        
-        if !buffer.is_empty() {
-            let text = String::from_utf8_lossy(&buffer);
-            app_handle.emit("command-output", text.to_string()).ok();
-        }
-    });
+            
+            if !buffer.is_empty() {
+                let text = String::from_utf8_lossy(&buffer);
+                app_handle.emit("command-output", text.to_string()).ok();
+            }
+        })
+    };
     
-    let stderr_handle = tauri::async_runtime::spawn(async move {
-        let mut stderr = stderr;
-        let mut buffer = Vec::new();
-        let mut temp = [0u8; 1024];
-        let mut last_send = Instant::now();
-        
-        loop {
-            match stderr.read(&mut temp).await {
-                Ok(0) => break,
-                Ok(n) => {
-                    buffer.extend_from_slice(&temp[..n]);
-                    
-                    let elapsed = last_send.elapsed();
-                    let should_send = buffer.len() >= 100 || elapsed >= Duration::from_millis(50);
-                    
-                    if should_send && !buffer.is_empty() {
-                        let text = String::from_utf8_lossy(&buffer);
-                        app_handle_clone.emit("command-output", text.to_string()).ok();
-                        buffer.clear();
-                        last_send = Instant::now();
+    let stderr_handle = {
+        let app_handle = app_handle.clone();
+        tauri::async_runtime::spawn(async move {
+            let mut stderr = stderr;
+            let mut buffer = Vec::new();
+            let mut temp = [0u8; 1024];
+            let mut last_send = Instant::now();
+            
+            loop {
+                match stderr.read(&mut temp).await {
+                    Ok(0) => break,
+                    Ok(n) => {
+                        buffer.extend_from_slice(&temp[..n]);
+                        
+                        let elapsed = last_send.elapsed();
+                        let should_send = buffer.len() >= 100 || elapsed >= Duration::from_millis(50);
+                        
+                        if should_send && !buffer.is_empty() {
+                            let text = String::from_utf8_lossy(&buffer);
+                            app_handle.emit("command-output", text.to_string()).ok();
+                            buffer.clear();
+                            last_send = Instant::now();
+                        }
                     }
+                    Err(_) => break,
                 }
-                Err(_) => break,
             }
-        }
-        
-        if !buffer.is_empty() {
-            let text = String::from_utf8_lossy(&buffer);
-            app_handle_clone.emit("command-output", text.to_string()).ok();
-        }
-    });
+            
+            if !buffer.is_empty() {
+                let text = String::from_utf8_lossy(&buffer);
+                app_handle.emit("command-output", text.to_string()).ok();
+            }
+        })
+    };
     
     let _ = tokio::join!(stdout_handle, stderr_handle);
-    let _ = child.wait().await;
+    let status = child.wait().await.map_err(|e| format!("Failed to wait for command: {}", e))?;
+    
+    {
+        let state = app_handle.state::<AppState>();
+        let final_status = if status.success() {
+            CommandStatus::Success
+        } else {
+            CommandStatus::Failed
+        };
+        *state.status.lock().unwrap() = final_status.clone();
+        
+        let status_str = match final_status {
+            CommandStatus::Success => "success",
+            CommandStatus::Failed => "failed",
+            _ => "idle",
+        };
+        app_handle.emit("command-status", status_str).ok();
+    }
     
     Ok(())
 }
@@ -98,14 +135,26 @@ fn get_command_output(state: tauri::State<'_, AppState>) -> String {
     state.command_output.lock().unwrap().clone()
 }
 
+#[tauri::command]
+fn get_command_status(state: tauri::State<'_, AppState>) -> String {
+    let status = state.status.lock().unwrap();
+    match *status {
+        CommandStatus::Idle => "idle".to_string(),
+        CommandStatus::Running => "running".to_string(),
+        CommandStatus::Success => "success".to_string(),
+        CommandStatus::Failed => "failed".to_string(),
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(AppState {
-            command_output: Mutex::new(String::new()),
+            command_output: Arc::new(Mutex::new(String::new())),
+            status: Arc::new(Mutex::new(CommandStatus::Idle)),
         })
-        .invoke_handler(tauri::generate_handler![execute_command, get_command_output])
+        .invoke_handler(tauri::generate_handler![execute_command, get_command_output, get_command_status])
         .setup(|app| {
             let app_handle = app.handle().clone();
             

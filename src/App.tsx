@@ -4,10 +4,23 @@ import "./App.css";
 
 function App() {
   const [output, setOutput] = useState("");
+  const [status, setStatus] = useState<"idle" | "running" | "success" | "failed">("idle");
+  const [blink, setBlink] = useState(false);
 
   useEffect(() => {
     const unlistenPromise = listen<string>("command-output", (event) => {
       setOutput(prev => prev + event.payload);
+    });
+
+    const statusPromise = listen<string>("command-status", (event) => {
+      const newStatus = event.payload as "idle" | "running" | "success" | "failed";
+      setStatus(newStatus);
+      
+      if (newStatus === "running") {
+        setBlink(true);
+      } else {
+        setBlink(false);
+      }
     });
 
     const handleContextMenu = (e: Event) => {
@@ -18,13 +31,64 @@ function App() {
 
     return () => {
       unlistenPromise.then(unlisten => unlisten());
+      statusPromise.then(unlisten => unlisten());
       document.removeEventListener("contextmenu", handleContextMenu);
     };
   }, []);
 
   return (
     <div style={{ padding: "20px", minHeight: "100vh", backgroundColor: "#1e1e1e", color: "#d4d4d4", overflow: "hidden" }}>
-      <pre style={{ margin: 0, whiteSpace: "pre-wrap", fontFamily: "monospace", fontSize: "14px", overflow: "visible" }}>
+      <div style={{ 
+        position: "absolute", 
+        top: "10px", 
+        right: "20px", 
+        display: "flex", 
+        gap: "8px",
+        zIndex: 1000
+      }}>
+        <div 
+          style={{ 
+            width: "12px", 
+            height: "12px", 
+            borderRadius: "50%", 
+            backgroundColor: status === "failed" ? "#ff5f56" : "#4d4d4d",
+            boxShadow: status === "failed" ? "0 0 8px #ff5f56" : "none",
+            transition: "all 0.3s ease"
+          }} 
+        />
+        <div 
+          style={{ 
+            width: "12px", 
+            height: "12px", 
+            borderRadius: "50%", 
+            backgroundColor: blink && status === "running" ? "#ffbd2e" : "#4d4d4d",
+            boxShadow: blink && status === "running" ? "0 0 8px #ffbd2e" : "none",
+            animation: blink && status === "running" ? "blink 1s infinite" : "none",
+            transition: "all 0.3s ease"
+          }} 
+        />
+        <div 
+          style={{ 
+            width: "12px", 
+            height: "12px", 
+            borderRadius: "50%", 
+            backgroundColor: status === "success" ? "#27c93f" : "#4d4d4d",
+            boxShadow: status === "success" ? "0 0 8px #27c93f" : "none",
+            transition: "all 0.3s ease"
+          }} 
+        />
+      </div>
+      
+      <style>
+        {`
+          @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0.3; }
+          }
+        `}
+      </style>
+      
+      <pre style={{ margin: 0, whiteSpace: "pre-wrap", fontFamily: "monospace", fontSize: "14px", overflow: "visible", paddingTop: "30px" }}>
         {output || "Waiting for command output..."}
       </pre>
     </div>
