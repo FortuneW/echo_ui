@@ -10,8 +10,15 @@ function App() {
       setOutput(prev => prev + event.payload);
     });
 
+    const handleContextMenu = (e: Event) => {
+      e.preventDefault();
+    };
+
+    document.addEventListener("contextmenu", handleContextMenu);
+
     return () => {
       unlistenPromise.then(unlisten => unlisten());
+      document.removeEventListener("contextmenu", handleContextMenu);
     };
   }, []);
 
