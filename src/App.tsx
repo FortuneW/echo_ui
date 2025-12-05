@@ -3,7 +3,6 @@ import { listen, emit } from "@tauri-apps/api/event";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkHighlight from "remark-highlight";
-import "./App.css";
 
 function App() {
   const [output, setOutput] = useState("");
