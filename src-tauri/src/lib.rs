@@ -1,7 +1,7 @@
 use std::process::Stdio;
 use std::sync::Mutex;
 use tauri::Emitter;
-use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 
 struct AppState {
@@ -21,23 +21,67 @@ async fn execute_command(app_handle: tauri::AppHandle, command: String) -> Resul
     let stdout = child.stdout.take().ok_or("Failed to capture stdout")?;
     let stderr = child.stderr.take().ok_or("Failed to capture stderr")?;
     
-    let stdout_reader = BufReader::new(stdout).lines();
-    let stderr_reader = BufReader::new(stderr).lines();
-    
     let app_handle_clone = app_handle.clone();
     let stdout_handle = tauri::async_runtime::spawn(async move {
-        let mut lines = stdout_reader;
-        while let Ok(Some(line)) = lines.next_line().await {
-            app_handle.emit("command-output", format!("{}
-", line)).ok();
+        let mut stdout = stdout;
+        let mut buffer = Vec::new();
+        let mut temp = [0u8; 1];
+        
+        loop {
+            match stdout.read(&mut temp).await {
+                Ok(0) => break,
+                Ok(_) => {
+                    buffer.push(temp[0]);
+                    
+                    // 当我们有有效的 UTF-8 序列时，或者缓冲区达到一定大小时发送
+                    if let Ok(text) = std::str::from_utf8(&buffer) {
+                        app_handle.emit("command-output", text.to_string()).ok();
+                        buffer.clear();
+                    } else if buffer.len() >= 4 {
+                        // 如果缓冲区太大且不是有效的 UTF-8，使用 lossy 转换
+                        let text = String::from_utf8_lossy(&buffer);
+                        app_handle.emit("command-output", text.to_string()).ok();
+                        buffer.clear();
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+        
+        // 发送剩余的数据
+        if !buffer.is_empty() {
+            let text = String::from_utf8_lossy(&buffer);
+            app_handle.emit("command-output", text.to_string()).ok();
         }
     });
     
     let stderr_handle = tauri::async_runtime::spawn(async move {
-        let mut lines = stderr_reader;
-        while let Ok(Some(line)) = lines.next_line().await {
-            app_handle_clone.emit("command-output", format!("{}
-", line)).ok();
+        let mut stderr = stderr;
+        let mut buffer = Vec::new();
+        let mut temp = [0u8; 1];
+        
+        loop {
+            match stderr.read(&mut temp).await {
+                Ok(0) => break,
+                Ok(_) => {
+                    buffer.push(temp[0]);
+                    
+                    if let Ok(text) = std::str::from_utf8(&buffer) {
+                        app_handle_clone.emit("command-output", text.to_string()).ok();
+                        buffer.clear();
+                    } else if buffer.len() >= 4 {
+                        let text = String::from_utf8_lossy(&buffer);
+                        app_handle_clone.emit("command-output", text.to_string()).ok();
+                        buffer.clear();
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+        
+        if !buffer.is_empty() {
+            let text = String::from_utf8_lossy(&buffer);
+            app_handle_clone.emit("command-output", text.to_string()).ok();
         }
     });
     
