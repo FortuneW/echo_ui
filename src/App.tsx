@@ -1,7 +1,23 @@
 import { useState, useEffect } from "react";
 import { listen, emit } from "@tauri-apps/api/event";
 import { marked } from "marked";
+import { markedHighlight } from "marked-highlight";
+import hljs from "highlight.js";
+import "highlight.js/styles/github-dark.css";
 import "./App.css";
+
+marked.use(
+  {
+    gfm: true,
+    breaks: true,
+    pedantic: false,
+  },
+  markedHighlight({
+    highlight(code: string) {
+      return hljs.highlightAuto(code).value;
+    }
+  })
+);
 
 function App() {
   const [output, setOutput] = useState("");
