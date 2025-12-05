@@ -29,7 +29,18 @@ function App() {
       e.preventDefault();
     };
 
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        // Terminate command and exit app
+        emit("terminate-command").catch(err => console.error("Failed to emit terminate-command:", err));
+        setTimeout(() => {
+          emit("exit-app").catch(err => console.error("Failed to emit exit-app:", err));
+        }, 100);
+      }
+    };
+
     document.addEventListener("contextmenu", handleContextMenu);
+    document.addEventListener("keydown", handleKeyDown);
 
     // Notify backend that frontend is ready
     Promise.all([unlistenPromise, statusPromise]).then(() => {
@@ -40,6 +51,7 @@ function App() {
       unlistenPromise.then(unlisten => unlisten());
       statusPromise.then(unlisten => unlisten());
       document.removeEventListener("contextmenu", handleContextMenu);
+      document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
 
