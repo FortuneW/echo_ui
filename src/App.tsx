@@ -63,7 +63,7 @@ function App() {
       backgroundColor: "#1e1e1e",
       color: "#d4d4d4",
       fontFamily: "system-ui, -apple-system, sans-serif",
-      overflow: "hidden",
+      overflow: "hidden",  // This ensures the main container never scrolls
       display: "flex",
       flexDirection: "column"
     }}>
@@ -159,7 +159,8 @@ function App() {
         fontSize: "14px",
         lineHeight: "1.6",
         marginTop: "30px",
-        minHeight: 0  /* This ensures flex child can shrink */
+        minHeight: 0,  /* This ensures flex child can shrink */
+        overflowX: "hidden"  /* Prevent horizontal scrollbar on container */
       }}>
         {output ? (
           <ReactMarkdown
@@ -174,7 +175,7 @@ function App() {
                     padding: isInline ? "4px 8px" : "16px",
                     borderRadius: "4px",
                     display: isInline ? "inline" : "block",
-                    overflowX: "auto",
+                    overflowX: isInline ? "auto" : "auto",  // Allow horizontal scrolling for code blocks
                     fontFamily: "'Courier New', monospace",
                     fontSize: "13px",
                     lineHeight: "1.5",
@@ -190,7 +191,8 @@ function App() {
                   padding: "16px",
                   backgroundColor: "#252525",
                   borderRadius: "4px",
-                  overflowX: "auto"
+                  overflowX: "auto",  // Allow horizontal scrolling for long lines
+                  whiteSpace: "pre"
                 }} {...props} />;
               },
               p: ({node, ...props}) => <p style={{ margin: "8px 0" }} {...props} />,
