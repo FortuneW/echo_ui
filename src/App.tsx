@@ -58,7 +58,8 @@ function App() {
   return (
     <div className="container" style={{
       padding: "20px",
-      minHeight: "100vh",
+      height: "100vh",
+      maxHeight: "100vh",
       backgroundColor: "#1e1e1e",
       color: "#d4d4d4",
       fontFamily: "system-ui, -apple-system, sans-serif",
@@ -157,8 +158,8 @@ function App() {
         fontFamily: "'Courier New', monospace",
         fontSize: "14px",
         lineHeight: "1.6",
-        maxHeight: "calc(100vh - 60px)",
-        marginTop: "30px"
+        marginTop: "30px",
+        minHeight: 0  /* This ensures flex child can shrink */
       }}>
         {output ? (
           <ReactMarkdown
