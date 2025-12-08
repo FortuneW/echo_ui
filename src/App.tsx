@@ -57,7 +57,7 @@ function App() {
 
   return (
     <div className="container" style={{
-      padding: "20px",
+      padding: "0",
       height: "100vh",
       maxHeight: "100vh",
       backgroundColor: "#1e1e1e",
@@ -67,21 +67,22 @@ function App() {
       display: "flex",
       flexDirection: "column"
     }}>
+      {/* Status indicator positioned with respect to the full window */}
       <div style={{
         position: "absolute",
-        top: "15px",
+        top: "10px",  /* Moved up from 15px */
         left: "20px",
         zIndex: 1000,
-        padding: "8px",
-        borderRadius: "8px",
+        padding: "6px",  /* Reduced from 8px */
+        borderRadius: "6px",  /* Reduced from 8px */
         backgroundColor: "rgba(30, 30, 30, 0.8)",
         backdropFilter: "blur(4px)"
       }}>
         <div
           title={status === "running" ? "Running" : status === "failed" ? "Failed" : status === "success" ? "Success" : "Idle"}
           style={{
-            width: "16px",
-            height: "16px",
+            width: "14px",  /* Reduced from 16px */
+            height: "14px",  /* Reduced from 16px */
             borderRadius: "50%",
             backgroundColor:
               status === "running" ? (blink ? "#ffbd2e" : "#ff9800") :
@@ -89,9 +90,9 @@ function App() {
               status === "success" ? "#27c93f" :
               "#5a5a5a",
             boxShadow:
-              status === "running" ? `0 0 10px ${blink ? "rgba(255, 189, 46, 0.7)" : "rgba(255, 152, 0, 0.5)"}` :
-              status === "failed" ? "0 0 10px rgba(255, 95, 86, 0.5)" :
-              status === "success" ? "0 0 10px rgba(39, 201, 63, 0.5)" :
+              status === "running" ? `0 0 8px ${blink ? "rgba(255, 189, 46, 0.7)" : "rgba(255, 152, 0, 0.5)"}` :
+              status === "failed" ? "0 0 8px rgba(255, 95, 86, 0.5)" :
+              status === "success" ? "0 0 8px rgba(39, 201, 63, 0.5)" :
               "none",
             border: "1px solid rgba(255, 255, 255, 0.1)",
             transition: "all 0.3s ease",
@@ -102,6 +103,14 @@ function App() {
 
       <style>
         {`
+          html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+          }
+
           @keyframes blink {
             0%, 50% { opacity: 1; }
             51%, 100% { opacity: 0.3; }
@@ -126,7 +135,7 @@ function App() {
 
           @media (max-width: 768px) {
             .container {
-              padding: 10px;
+              padding: 0;
             }
 
             .output-area {
@@ -138,7 +147,7 @@ function App() {
 
           @media (max-width: 480px) {
             .container {
-              padding: 8px;
+              padding: 0;
             }
 
             .output-area {
@@ -158,9 +167,13 @@ function App() {
         fontFamily: "'Courier New', monospace",
         fontSize: "14px",
         lineHeight: "1.6",
-        marginTop: "30px",
+        marginTop: "40px",  // Adjusted to account for repositioned status indicator
+        marginLeft: "15px",
+        marginRight: "15px",
+        marginBottom: "15px",
         minHeight: 0,  /* This ensures flex child can shrink */
-        overflowX: "hidden"  /* Prevent horizontal scrollbar on container */
+        overflowX: "hidden",  /* Prevent horizontal scrollbar on container */
+        borderRadius: "6px"  /* Slight rounding for visual appeal */
       }}>
         {output ? (
           <ReactMarkdown
