@@ -17,7 +17,7 @@ function App() {
     const statusPromise = listen<string>("command-status", (event) => {
       const newStatus = event.payload as "idle" | "running" | "success" | "failed";
       setStatus(newStatus);
-      
+
       if (newStatus === "running") {
         setBlink(true);
       } else {
@@ -56,60 +56,112 @@ function App() {
   }, []);
 
   return (
-    <div style={{ padding: "20px", minHeight: "100vh", backgroundColor: "#d4edda", color: "#2d3748", overflow: "hidden" }}>
-      <div style={{ 
-        position: "absolute", 
-        top: "10px", 
-        right: "20px", 
-        display: "flex", 
-        gap: "8px",
-        zIndex: 1000
+    <div className="container" style={{
+      padding: "20px",
+      minHeight: "100vh",
+      backgroundColor: "#1e1e1e",
+      color: "#d4d4d4",
+      fontFamily: "system-ui, -apple-system, sans-serif",
+      overflow: "hidden",
+      display: "flex",
+      flexDirection: "column"
+    }}>
+      <div style={{
+        position: "absolute",
+        top: "15px",
+        left: "20px",
+        zIndex: 1000,
+        padding: "8px",
+        borderRadius: "8px",
+        backgroundColor: "rgba(30, 30, 30, 0.8)",
+        backdropFilter: "blur(4px)"
       }}>
-        <div 
-          style={{ 
-            width: "12px", 
-            height: "12px", 
-            borderRadius: "50%", 
-            backgroundColor: status === "failed" ? "#ff5f56" : "#4d4d4d",
-            boxShadow: status === "failed" ? "0 0 8px #ff5f56" : "none",
-            transition: "all 0.3s ease"
-          }} 
-        />
-        <div 
-          style={{ 
-            width: "12px", 
-            height: "12px", 
-            borderRadius: "50%", 
-            backgroundColor: blink && status === "running" ? "#ffbd2e" : "#4d4d4d",
-            boxShadow: blink && status === "running" ? "0 0 8px #ffbd2e" : "none",
-            animation: blink && status === "running" ? "blink 1s infinite" : "none",
-            transition: "all 0.3s ease"
-          }} 
-        />
-        <div 
-          style={{ 
-            width: "12px", 
-            height: "12px", 
-            borderRadius: "50%", 
-            backgroundColor: status === "success" ? "#27c93f" : "#4d4d4d",
-            boxShadow: status === "success" ? "0 0 8px #27c93f" : "none",
-            transition: "all 0.3s ease"
-          }} 
+        <div
+          title={status === "running" ? "Running" : status === "failed" ? "Failed" : status === "success" ? "Success" : "Idle"}
+          style={{
+            width: "16px",
+            height: "16px",
+            borderRadius: "50%",
+            backgroundColor:
+              status === "running" ? (blink ? "#ffbd2e" : "#ff9800") :
+              status === "failed" ? "#ff5f56" :
+              status === "success" ? "#27c93f" :
+              "#5a5a5a",
+            boxShadow:
+              status === "running" ? `0 0 10px ${blink ? "rgba(255, 189, 46, 0.7)" : "rgba(255, 152, 0, 0.5)"}` :
+              status === "failed" ? "0 0 10px rgba(255, 95, 86, 0.5)" :
+              status === "success" ? "0 0 10px rgba(39, 201, 63, 0.5)" :
+              "none",
+            border: "1px solid rgba(255, 255, 255, 0.1)",
+            transition: "all 0.3s ease",
+            animation: blink && status === "running" ? "blink 1s infinite" : "none"
+          }}
         />
       </div>
-      
+
       <style>
         {`
           @keyframes blink {
             0%, 50% { opacity: 1; }
             51%, 100% { opacity: 0.3; }
           }
+
+          ::-webkit-scrollbar {
+            width: 8px;
+          }
+
+          ::-webkit-scrollbar-track {
+            background: #252526;
+          }
+
+          ::-webkit-scrollbar-thumb {
+            background: #454545;
+            border-radius: 4px;
+          }
+
+          ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+          }
+
+          @media (max-width: 768px) {
+            .container {
+              padding: 10px;
+            }
+
+            .output-area {
+              padding: 8px;
+              font-size: 13px;
+              margin-top: 25px;
+            }
+          }
+
+          @media (max-width: 480px) {
+            .container {
+              padding: 8px;
+            }
+
+            .output-area {
+              padding: 6px;
+              font-size: 12px;
+              margin-top: 20px;
+            }
+          }
         `}
       </style>
-      
-      <div style={{ margin: 0, paddingTop: "30px", fontFamily: "monospace", fontSize: "14px" }}>
+
+      <div className="output-area" style={{
+        flex: 1,
+        overflowY: "auto",
+        padding: "15px",
+        backgroundColor: "#2d2d2d",
+        fontFamily: "'Courier New', monospace",
+        fontSize: "14px",
+        lineHeight: "1.6",
+        maxHeight: "calc(100vh - 60px)",
+        marginTop: "30px"
+      }}>
         {output ? (
-          <ReactMarkdown 
+          <ReactMarkdown
             remarkPlugins={[remarkGfm, remarkHighlight]}
             components={{
               code(props) {
@@ -117,30 +169,64 @@ function App() {
                 const isInline = !className;
                 return (
                   <code {...rest} className={className} style={{
-                    backgroundColor: "#2d2d2d",
-                    padding: isInline ? "2px 4px" : "16px",
+                    backgroundColor: isInline ? "#3c3c3c" : "transparent",
+                    padding: isInline ? "4px 8px" : "16px",
                     borderRadius: "4px",
                     display: isInline ? "inline" : "block",
                     overflowX: "auto",
                     fontFamily: "'Courier New', monospace",
                     fontSize: "13px",
-                    lineHeight: "1.5"
+                    lineHeight: "1.5",
+                    color: isInline ? "#d7ba7d" : "#d4d4d4"
                   }}>
                     {children}
                   </code>
                 );
               },
               pre(props) {
-                return <pre style={{ margin: "8px 0", padding: 0, backgroundColor: "transparent" }} {...props} />;
-              }
+                return <pre style={{
+                  margin: "8px 0",
+                  padding: "16px",
+                  backgroundColor: "#252525",
+                  borderRadius: "4px",
+                  overflowX: "auto"
+                }} {...props} />;
+              },
+              p: ({node, ...props}) => <p style={{ margin: "8px 0" }} {...props} />,
+              h1: ({node, ...props}) => <h1 style={{ margin: "16px 0", fontSize: "24px", color: "#ffffff" }} {...props} />,
+              h2: ({node, ...props}) => <h2 style={{ margin: "14px 0", fontSize: "20px", color: "#ffffff" }} {...props} />,
+              h3: ({node, ...props}) => <h3 style={{ margin: "12px 0", fontSize: "18px", color: "#ffffffdd" }} {...props} />,
+              a: ({node, ...props}) => <a style={{ color: "#4ec9b0" }} {...props} />,
+              ul: ({node, ...props}) => <ul style={{ paddingLeft: "24px", margin: "8px 0" }} {...props} />,
+              ol: ({node, ...props}) => <ol style={{ paddingLeft: "24px", margin: "8px 0" }} {...props} />,
+              li: ({node, ...props}) => <li style={{ margin: "4px 0" }} {...props} />,
+              blockquote: ({node, ...props}) => <blockquote style={{
+                margin: "8px 0",
+                padding: "8px 16px",
+                borderLeft: "3px solid #3c3c3c",
+                backgroundColor: "#2d2d2d",
+                color: "#cccccc"
+              }} {...props} />,
+              strong: ({node, ...props}) => <strong style={{ color: "#ffffff" }} {...props} />,
+              em: ({node, ...props}) => <em style={{ color: "#9cdcfe" }} {...props} />
             }}
           >
             {output}
           </ReactMarkdown>
         ) : (
-          <pre style={{ margin: 0, whiteSpace: "pre-wrap" }}>
-            Waiting for command output...
-          </pre>
+          <div style={{
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            height: "100%",
+            textAlign: "center",
+            color: "#888",
+            fontStyle: "italic"
+          }}>
+            <pre style={{ margin: 0, whiteSpace: "pre-wrap", padding: "20px" }}>
+              Waiting for command output...
+            </pre>
+          </div>
         )}
       </div>
     </div>
