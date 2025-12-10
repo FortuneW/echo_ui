@@ -161,6 +161,17 @@ fn exit_app(app_handle: tauri::AppHandle) {
 }
 
 #[tauri::command]
+fn toggle_maximize(app_handle: tauri::AppHandle) {
+    if let Some(window) = app_handle.get_webview_window("main") {
+        if window.is_maximized().unwrap_or(false) {
+            let _ = window.unmaximize();
+        } else {
+            let _ = window.maximize();
+        }
+    }
+}
+
+#[tauri::command]
 fn get_command_output(state: tauri::State<'_, AppState>) -> String {
     state.command_output.lock().unwrap().clone()
 }
@@ -190,7 +201,8 @@ pub fn run() {
             get_command_output, 
             get_command_status,
             terminate_command,
-            exit_app
+            exit_app,
+            toggle_maximize
         ])
         .setup(|app| {
             let app_handle = app.handle().clone();
@@ -220,6 +232,11 @@ pub fn run() {
             let app_handle_clone3 = app.handle().clone();
             app_handle.listen("exit-app", move |_event| {
                 exit_app(app_handle_clone3.clone());
+            });
+            
+            let app_handle_clone4 = app.handle().clone();
+            app_handle.listen("toggle-maximize", move |_event| {
+                toggle_maximize(app_handle_clone4.clone());
             });
             
             Ok(())

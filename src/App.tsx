@@ -48,6 +48,9 @@ function App() {
         setTimeout(() => {
           emit("exit-app").catch(err => console.error("Failed to emit exit-app:", err));
         }, 100);
+      } else if (e.key === "d" && e.ctrlKey) {
+        // Toggle maximize/restore window
+        emit("toggle-maximize").catch(err => console.error("Failed to emit toggle-maximize:", err));
       }
     };
 
